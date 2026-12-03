@@ -1,0 +1,2 @@
+# Lets the plugdev group disable and re-enable the ESP32 USB device (303a:1001) only, for camera_run.py recovery.
+ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="303a", ATTR{idProduct}=="1001", RUN+="/bin/chgrp plugdev /sys%p/authorized", RUN+="/bin/chmod 0664 /sys%p/authorized"

@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+*.csv
+*.npz
+*.png
+*.pdf
+*.log
+out/
+data/
+captures/
+.env
+meridian.toml
+*.key
+*.pem

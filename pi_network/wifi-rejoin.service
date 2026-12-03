@@ -1,0 +1,11 @@
+[Unit]
+Description=Reconnect Wi-Fi if NetworkManager gave up
+After=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/wifi-rejoin
+RuntimeDirectory=wifi-rejoin
+RuntimeDirectoryPreserve=yes
+TimeoutStartSec=90
+LogLevelMax=notice

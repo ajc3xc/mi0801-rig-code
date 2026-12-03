@@ -1,0 +1,47 @@
+#!/bin/bash
+# wifi-rejoin: bring Wi-Fi back when NetworkManager has stopped trying.
+# Why: NetworkManager 1.52.1 (Raspberry Pi OS Trixie) can give up after one failed
+# Wi-Fi handshake and stay offline until a reboot.
+# See raspberrypi/trixie-feedback issues 25 and 102.
+# It only ever acts on wlan0. It never reboots and never touches Ethernet.
+#
+# Undo on the Pi:
+#   sudo systemctl disable --now wifi-rejoin.timer
+#   sudo rm /etc/systemd/system/wifi-rejoin.service /etc/systemd/system/wifi-rejoin.timer /usr/local/sbin/wifi-rejoin
+#   sudo systemctl daemon-reload
+
+DEV=wlan0
+RUN=${RUNTIME_DIRECTORY:-/run/wifi-rejoin}
+mkdir -p "$RUN"
+log() { echo "<5>$*"; }   # <5> = "notice", so it is kept in the journal
+
+state=$(nmcli -t -f DEVICE,STATE device status | awk -F: -v d="$DEV" '$1==d{print $2}')
+
+case "$state" in
+  disconnected)
+    log "$DEV is disconnected, reconnecting"
+    rm -f "$RUN/router_ok" "$RUN/fails"
+    nmcli -w 40 device connect "$DEV" || log "reconnect failed, will retry"
+    ;;
+  connected*)
+    # Catch a link that says "connected" but passes no traffic. Only count failures
+    # after the router has answered once, so a router that ignores ping is left alone.
+    router=${ROUTER_OVERRIDE:-$(ip -4 route show default dev "$DEV" | awk '{print $3; exit}')}
+    [ -n "$router" ] || exit 0
+    if ping -I "$DEV" -c 3 -W 2 -q "$router" >/dev/null 2>&1; then
+      touch "$RUN/router_ok"
+      rm -f "$RUN/fails"
+    elif [ -e "$RUN/router_ok" ]; then
+      fails=$(( $(cat "$RUN/fails" 2>/dev/null || echo 0) + 1 ))
+      echo "$fails" > "$RUN/fails"
+      log "router not answering over $DEV ($fails of 4)"
+      if [ "$fails" -ge 4 ]; then
+        rm -f "$RUN/router_ok" "$RUN/fails"
+        con=$(nmcli -t -f GENERAL.CONNECTION device show "$DEV" | cut -d: -f2-)
+        log "re-activating the Wi-Fi connection"
+        nmcli -w 40 connection up "$con" || log "re-activation failed, will retry"
+      fi
+    fi
+    ;;
+esac
+exit 0

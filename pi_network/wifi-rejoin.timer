@@ -1,0 +1,10 @@
+[Unit]
+Description=Check every 30 s that Wi-Fi is up
+
+[Timer]
+OnBootSec=60
+OnUnitActiveSec=30
+AccuracySec=5
+
+[Install]
+WantedBy=timers.target
